@@ -5,14 +5,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
 import ru.yandex.scooter.pages.HomePage;
-import ru.yandex.scooter.utils.TestData;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("Тесты для FAQ - выпадающий список 'Вопросы о важном'")
@@ -20,87 +18,52 @@ public class AccordionTest {
     private WebDriver driver;
     private HomePage homePage;
 
+    private static final String BASE_URL = "https://qa-scooter.education-services.ru/";
+
     @BeforeEach
     public void setUp() {
-        try {
-            WebDriverManager.chromedriver().setup();
-            ChromeOptions options = new ChromeOptions();
-            options.addArguments("--start-maximized");
-            options.addArguments("--disable-blink-features=AutomationControlled");
-            options.addArguments("--no-sandbox");
-            options.addArguments("--disable-dev-shm-usage");
-            driver = new ChromeDriver(options);
-            homePage = new HomePage(driver);
-            homePage.navigateTo(TestData.BASE_URL);
-            System.out.println("✓ Chrome запущен успешно");
-        } catch (Exception e) {
-            System.err.println("✗ Ошибка при инициализации WebDriver: " + e.getMessage());
-            e.printStackTrace();
-            throw e;
-        }
+        WebDriverManager.chromedriver().setup();
+        ChromeOptions options = new ChromeOptions();
+        options.addArguments("--start-maximized");
+        options.addArguments("--disable-blink-features=AutomationControlled");
+        options.addArguments("--no-sandbox");
+        options.addArguments("--disable-dev-shm-usage");
+        driver = new ChromeDriver(options);
+        homePage = new HomePage(driver);
+        homePage.navigateTo(BASE_URL);
     }
 
     @AfterEach
     public void tearDown() {
         if (driver != null) {
             driver.quit();
-            System.out.println("✓ WebDriver закрыт");
         }
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6, 7})
-    @DisplayName("Проверка открытия панелей FAQ по индексу")
-    public void testAccordionPanelOpens(int index) throws InterruptedException {
-        System.out.println("\n=== Тест аккордеона #" + index + " ===");
+    @DisplayName("Когда нажимаешь на стрелочку вопроса, открывается соответствующий текст ответа")
+    @CsvSource({
+            "0, Сколько это стоит, Сутки — 400 рублей",
+            "1, Хочу сразу несколько самокатов, один заказ — один самокат",
+            "2, Как рассчитывается время аренды, Допустим, вы оформляете заказ на 8 мая",
+            "3, Можно ли заказать самокат прямо, Только начиная с завтрашнего дня",
+            "4, Можно ли продлить заказ, Пока что нет",
+            "5, Вы привозите зарядку вместе, Самокат приезжает к вам с полной зарядкой",
+            "6, Можно ли отменить заказ, Да, пока самокат не привезли",
+            "7, Я жизу за МКАДом, Да, обязательно"
+    })
+    public void testAccordionOpensCorrectAnswer(int index, String questionKeyword, String answerKeyword) {
+        // Проверяем что вопрос отображается
+        String questionText = homePage.getAccordionButtonText(index);
+        assertTrue(questionText.contains(questionKeyword),
+                "Вопрос с индексом " + index + " должен содержать: '" + questionKeyword + "'");
 
+        // Нажимаем на стрелочку (кнопку вопроса)
         homePage.clickAccordionButton(index);
-        System.out.println("✓ Кнопка аккордеона нажата");
-        Thread.sleep(300);
 
-        String question = homePage.getAccordionButtonText(index);
-        System.out.println("? Вопрос: " + question.substring(0, Math.min(50, question.length())) + "...");
-
+        // Проверяем что открывается соответствующий текст ответа
         String panelText = homePage.getAccordionPanelText(index);
-        assertFalse(panelText.isEmpty(),
-                "Панель для вопроса '" + question + "' должна содержать текст");
-        System.out.println("✓ Текст ответа найден");
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6, 7})
-    @DisplayName("Проверка, что все панели содержат текст ответов")
-    public void testAllAccordionPanelsHaveContent(int index) throws InterruptedException {
-        System.out.println("\n=== Проверка содержимого панели #" + index + " ===");
-
-        homePage.clickAccordionButton(index);
-        Thread.sleep(300);
-
-        String panelText = homePage.getAccordionPanelText(index);
-        assertTrue(!panelText.isEmpty() && panelText.length() > 0,
-                "Панель с индексом " + index + " должна содержать текст ответа");
-        System.out.println("✓ Панель содержит " + panelText.length() + " символов");
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {0, 1, 2})
-    @DisplayName("Проверка открытия нескольких панелей подряд")
-    public void testMultipleAccordionPanelsOpen(int index) throws InterruptedException {
-        System.out.println("\n=== Тест открытия нескольких панелей #" + index + " ===");
-
-        homePage.clickAccordionButton(index);
-        Thread.sleep(300);
-        String firstPanelText = homePage.getAccordionPanelText(index);
-        System.out.println("✓ Первая панель открыта");
-
-        int nextIndex = (index + 1) % 8;
-        homePage.clickAccordionButton(nextIndex);
-        Thread.sleep(300);
-        String secondPanelText = homePage.getAccordionPanelText(nextIndex);
-        System.out.println("✓ Вторая панель открыта");
-
-        assertFalse(firstPanelText.isEmpty(), "Первая панель должна содержать текст");
-        assertFalse(secondPanelText.isEmpty(), "Вторая панель должна содержать текст");
-        System.out.println("✓ Обе панели содержат текст");
+        assertTrue(panelText.contains(answerKeyword),
+                "После клика на вопрос " + index + " должен открыться ответ содержащий: '" + answerKeyword + "', получен: '" + panelText + "'");
     }
 }

@@ -13,7 +13,7 @@ public class RentPage {
 
     public RentPage(WebDriver driver) {
         this.driver = driver;
-        this.wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        this.wait = new WebDriverWait(driver, Duration.ofSeconds(15));
     }
 
     public void fillDate(String date) {
@@ -22,103 +22,110 @@ public class RentPage {
         );
         dateInput.clear();
         dateInput.sendKeys(date);
+    }
 
+    public void selectRentalPeriod(String period) {
+        // Закрываем календарь если открыт - нажимаем вне календаря
+        try {
+            WebElement body = driver.findElement(org.openqa.selenium.By.tagName("body"));
+            body.click();
+        } catch (Exception e) {
+            // Игнорируем ошибку
+        }
+
+        WebElement dropdown = wait.until(
+                ExpectedConditions.elementToBeClickable(RentPageLocators.RENTAL_PERIOD_DROPDOWN)
+        );
+
+        // Скроллим к элементу
+        ((org.openqa.selenium.JavascriptExecutor) driver).executeScript(
+                "arguments[0].scrollIntoView(true);", dropdown
+        );
+
+        // Даём время на загрузку
         try {
             Thread.sleep(500);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-    }
 
-    public void selectRentalPeriod(String period) {
+        dropdown.click();
 
-        try {
-            WebElement body = driver.findElement(org.openqa.selenium.By.tagName("body"));
-            body.click();
-            Thread.sleep(300);
-        } catch (Exception e) {
-
-        }
-
-        WebElement dropdown = driver.findElement(RentPageLocators.RENTAL_PERIOD_DROPDOWN);
-
-        ((org.openqa.selenium.JavascriptExecutor) driver).executeScript(
-                "arguments[0].scrollIntoView(true);", dropdown
+        List<WebElement> options = wait.until(
+                ExpectedConditions.presenceOfAllElementsLocatedBy(RentPageLocators.RENTAL_PERIOD_OPTIONS)
         );
 
-        wait.until(ExpectedConditions.elementToBeClickable(dropdown)).click();
-
-        wait.until(ExpectedConditions.presenceOfAllElementsLocatedBy(RentPageLocators.RENTAL_PERIOD_OPTIONS));
-
-        List<WebElement> options = driver.findElements(RentPageLocators.RENTAL_PERIOD_OPTIONS);
         for (WebElement option : options) {
             if (option.getText().contains(period)) {
                 option.click();
-                try {
-                    Thread.sleep(300);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
                 break;
             }
         }
     }
 
     public void selectBlackScooter() {
-        WebElement checkbox = driver.findElement(RentPageLocators.BLACK_SCOOTER_CHECKBOX);
+        WebElement checkbox = wait.until(
+                ExpectedConditions.elementToBeClickable(RentPageLocators.BLACK_SCOOTER_CHECKBOX)
+        );
         ((org.openqa.selenium.JavascriptExecutor) driver).executeScript(
                 "arguments[0].scrollIntoView(true);", checkbox
         );
-        wait.until(ExpectedConditions.elementToBeClickable(checkbox)).click();
+        checkbox.click();
     }
 
-
     public void selectGreyScooter() {
-        WebElement checkbox = driver.findElement(RentPageLocators.GREY_SCOOTER_CHECKBOX);
+        WebElement checkbox = wait.until(
+                ExpectedConditions.elementToBeClickable(RentPageLocators.GREY_SCOOTER_CHECKBOX)
+        );
         ((org.openqa.selenium.JavascriptExecutor) driver).executeScript(
                 "arguments[0].scrollIntoView(true);", checkbox
         );
-        wait.until(ExpectedConditions.elementToBeClickable(checkbox)).click();
+        checkbox.click();
     }
 
     public void fillComment(String comment) {
-        WebElement commentInput = driver.findElement(RentPageLocators.COMMENT_INPUT);
+        WebElement commentInput = wait.until(
+                ExpectedConditions.presenceOfElementLocated(RentPageLocators.COMMENT_INPUT)
+        );
         commentInput.clear();
         commentInput.sendKeys(comment);
     }
 
     public void clickOrderButton() {
-        WebElement button = driver.findElement(RentPageLocators.ORDER_BUTTON);
+        WebElement button = wait.until(
+                ExpectedConditions.elementToBeClickable(RentPageLocators.ORDER_BUTTON)
+        );
         ((org.openqa.selenium.JavascriptExecutor) driver).executeScript(
                 "arguments[0].scrollIntoView(true);", button
         );
-        wait.until(ExpectedConditions.elementToBeClickable(button)).click();
+        button.click();
     }
 
     public void confirmOrder() {
-        wait.until(ExpectedConditions.elementToBeClickable(RentPageLocators.MODAL_YES_BUTTON)).click();
+        WebElement yesButton = wait.until(
+                ExpectedConditions.elementToBeClickable(RentPageLocators.MODAL_YES_BUTTON)
+        );
+        yesButton.click();
     }
 
     public void cancelOrder() {
-        wait.until(ExpectedConditions.elementToBeClickable(RentPageLocators.MODAL_NO_BUTTON)).click();
-    }
-
-    public void clickBackButton() {
-        wait.until(ExpectedConditions.elementToBeClickable(RentPageLocators.BACK_BUTTON)).click();
+        WebElement noButton = wait.until(
+                ExpectedConditions.elementToBeClickable(RentPageLocators.MODAL_NO_BUTTON)
+        );
+        noButton.click();
     }
 
     public boolean isPageDisplayed() {
         try {
-            return driver.findElement(RentPageLocators.PAGE_HEADER).isDisplayed();
+            return wait.until(ExpectedConditions.presenceOfElementLocated(RentPageLocators.PAGE_HEADER)).isDisplayed();
         } catch (Exception e) {
             return false;
         }
     }
 
-    public void fillRentForm(String date, String period, String color, String comment) throws InterruptedException {
+    public void fillRentForm(String date, String period, String color, String comment) {
         fillDate(date);
         selectRentalPeriod(period);
-        Thread.sleep(300);
 
         if ("black".equalsIgnoreCase(color)) {
             selectBlackScooter();
@@ -126,7 +133,6 @@ public class RentPage {
             selectGreyScooter();
         }
 
-        Thread.sleep(300);
         fillComment(comment);
     }
 
@@ -155,14 +161,12 @@ public class RentPage {
 
     public boolean isConfirmationModalDisplayed() {
         try {
-            WebElement header = driver.findElement(RentPageLocators.MODAL_HEADER);
+            WebElement header = wait.until(
+                    ExpectedConditions.presenceOfElementLocated(RentPageLocators.MODAL_HEADER)
+            );
             return header.isDisplayed() && header.getText().contains("Хотите оформить заказ");
         } catch (Exception e) {
             return false;
         }
-    }
-
-    public void clickViewStatusButton() {
-        wait.until(ExpectedConditions.elementToBeClickable(RentPageLocators.MODAL_VIEW_STATUS_BUTTON)).click();
     }
 }

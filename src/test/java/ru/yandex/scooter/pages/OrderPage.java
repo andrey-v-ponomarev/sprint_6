@@ -22,21 +22,25 @@ public class OrderPage {
     }
 
     public void fillLastName(String lastName) {
-        driver.findElement(OrderPageLocators.LAST_NAME_INPUT).sendKeys(lastName);
+        wait.until(ExpectedConditions.presenceOfElementLocated(OrderPageLocators.LAST_NAME_INPUT))
+                .sendKeys(lastName);
     }
 
     public void fillAddress(String address) {
-        driver.findElement(OrderPageLocators.ADDRESS_INPUT).sendKeys(address);
+        wait.until(ExpectedConditions.presenceOfElementLocated(OrderPageLocators.ADDRESS_INPUT))
+                .sendKeys(address);
     }
 
     public void fillMetro(String metro) {
-        WebElement metroInput = driver.findElement(OrderPageLocators.METRO_INPUT);
+        WebElement metroInput = wait.until(
+                ExpectedConditions.elementToBeClickable(OrderPageLocators.METRO_INPUT)
+        );
         metroInput.click();
         metroInput.sendKeys(metro);
 
-        wait.until(ExpectedConditions.presenceOfAllElementsLocatedBy(OrderPageLocators.METRO_OPTIONS));
-        List<WebElement> options = driver.findElements(OrderPageLocators.METRO_OPTIONS);
-
+        List<WebElement> options = wait.until(
+                ExpectedConditions.presenceOfAllElementsLocatedBy(OrderPageLocators.METRO_OPTIONS)
+        );
         for (WebElement option : options) {
             if (option.getText().contains(metro)) {
                 option.click();
@@ -46,7 +50,8 @@ public class OrderPage {
     }
 
     public void fillPhone(String phone) {
-        driver.findElement(OrderPageLocators.PHONE_INPUT).sendKeys(phone);
+        wait.until(ExpectedConditions.presenceOfElementLocated(OrderPageLocators.PHONE_INPUT))
+                .sendKeys(phone);
     }
 
     public void clickNextButton() {
@@ -55,7 +60,7 @@ public class OrderPage {
 
     public boolean isPageDisplayed() {
         try {
-            return driver.findElement(OrderPageLocators.PAGE_HEADER).isDisplayed();
+            return wait.until(ExpectedConditions.presenceOfElementLocated(OrderPageLocators.PAGE_HEADER)).isDisplayed();
         } catch (Exception e) {
             return false;
         }

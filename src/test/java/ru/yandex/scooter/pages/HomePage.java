@@ -18,7 +18,6 @@ public class HomePage {
 
     public void navigateTo(String url) {
         driver.get(url);
-        // Закрываем cookie согласие если оно есть
         closeCookieConsent();
     }
 
@@ -28,9 +27,8 @@ public class HomePage {
                     ExpectedConditions.elementToBeClickable(HomePageLocators.COOKIE_CONFIRM_BUTTON)
             );
             cookieButton.click();
-            System.out.println("✓ Cookie согласие закрыто");
         } catch (Exception e) {
-            System.out.println("ℹ Cookie согласие не найдено или уже закрыто");
+            // Cookie согласие не найдено или уже закрыто - это нормально
         }
     }
 
@@ -45,58 +43,41 @@ public class HomePage {
     }
 
     public void clickOrderButtonBottom() {
-        // Закрываем cookie если они есть
-        try {
-            WebElement cookieConsent = driver.findElement(HomePageLocators.COOKIE_CONSENT);
-            if (cookieConsent.isDisplayed()) {
-                WebElement cookieButton = driver.findElement(HomePageLocators.COOKIE_CONFIRM_BUTTON);
-                cookieButton.click();
-                Thread.sleep(500);
-            }
-        } catch (Exception e) {
-            // Cookie уже закрыты
-        }
+        closeCookieConsent();
 
-        WebElement button = driver.findElement(HomePageLocators.ORDER_BUTTON_BOTTOM);
+        WebElement button = wait.until(
+                ExpectedConditions.elementToBeClickable(HomePageLocators.ORDER_BUTTON_BOTTOM)
+        );
         ((org.openqa.selenium.JavascriptExecutor) driver).executeScript(
                 "arguments[0].scrollIntoView(true);", button
         );
-        wait.until(ExpectedConditions.elementToBeClickable(HomePageLocators.ORDER_BUTTON_BOTTOM)).click();
+        button.click();
     }
 
     public void clickAccordionButton(int index) {
+        closeCookieConsent();
 
-        try {
-            closeCookieConsent();
-        } catch (Exception e) {
-
-        }
-
-        List<WebElement> buttons = driver.findElements(HomePageLocators.ACCORDION_BUTTONS);
+        List<WebElement> buttons = wait.until(
+                ExpectedConditions.presenceOfAllElementsLocatedBy(HomePageLocators.ACCORDION_BUTTONS)
+        );
         WebElement button = buttons.get(index);
-
         ((org.openqa.selenium.JavascriptExecutor) driver).executeScript(
                 "arguments[0].scrollIntoView(true);", button
         );
-
         wait.until(ExpectedConditions.elementToBeClickable(button)).click();
     }
 
     public String getAccordionPanelText(int index) {
-        List<WebElement> panels = driver.findElements(HomePageLocators.ACCORDION_PANELS);
+        List<WebElement> panels = wait.until(
+                ExpectedConditions.presenceOfAllElementsLocatedBy(HomePageLocators.ACCORDION_PANELS)
+        );
         return panels.get(index).getText();
     }
 
     public String getAccordionButtonText(int index) {
-        List<WebElement> buttons = driver.findElements(HomePageLocators.ACCORDION_BUTTONS);
+        List<WebElement> buttons = wait.until(
+                ExpectedConditions.presenceOfAllElementsLocatedBy(HomePageLocators.ACCORDION_BUTTONS)
+        );
         return buttons.get(index).getText();
-    }
-
-    public boolean isFAQVisible() {
-        return driver.findElement(HomePageLocators.FAQ_SECTION).isDisplayed();
-    }
-
-    public boolean isHowItWorksVisible() {
-        return driver.findElement(HomePageLocators.HOW_IT_WORKS_SECTION).isDisplayed();
     }
 }

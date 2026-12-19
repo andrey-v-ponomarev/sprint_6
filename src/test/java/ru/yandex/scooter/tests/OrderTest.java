@@ -12,7 +12,6 @@ import org.openqa.selenium.chrome.ChromeOptions;
 import ru.yandex.scooter.pages.HomePage;
 import ru.yandex.scooter.pages.OrderPage;
 import ru.yandex.scooter.pages.RentPage;
-import ru.yandex.scooter.utils.TestData;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,43 +23,37 @@ public class OrderTest {
     private OrderPage orderPage;
     private RentPage rentPage;
 
+    private static final String BASE_URL = "https://qa-scooter.education-services.ru/";
+    private static final String FUTURE_DATE = "30.12.2026";
+
     @BeforeEach
     public void setUp() {
-        try {
-            WebDriverManager.chromedriver().setup();
-            ChromeOptions options = new ChromeOptions();
-            options.addArguments("--start-maximized");
-            options.addArguments("--disable-blink-features=AutomationControlled");
-            options.addArguments("--no-sandbox");
-            options.addArguments("--disable-dev-shm-usage");
-            driver = new ChromeDriver(options);
-            homePage = new HomePage(driver);
-            orderPage = new OrderPage(driver);
-            rentPage = new RentPage(driver);
-            homePage.navigateTo(TestData.BASE_URL);
-            System.out.println("✓ Chrome запущен успешно");
-        } catch (Exception e) {
-            System.err.println("✗ Ошибка при инициализации WebDriver: " + e.getMessage());
-            e.printStackTrace();
-            throw e;
-        }
+        WebDriverManager.chromedriver().setup();
+        ChromeOptions options = new ChromeOptions();
+        options.addArguments("--start-maximized");
+        options.addArguments("--disable-blink-features=AutomationControlled");
+        options.addArguments("--no-sandbox");
+        options.addArguments("--disable-dev-shm-usage");
+        driver = new ChromeDriver(options);
+        homePage = new HomePage(driver);
+        orderPage = new OrderPage(driver);
+        rentPage = new RentPage(driver);
+        homePage.navigateTo(BASE_URL);
     }
 
     @AfterEach
     public void tearDown() {
         if (driver != null) {
             driver.quit();
-            System.out.println("✓ WebDriver закрыт");
         }
     }
 
     @ParameterizedTest
-    @DisplayName("Позитивный сценарий заказа с двумя наборами данных - кнопка вверху")
+    @DisplayName("Позитивный сценарий заказа - кнопка 'Заказать' вверху - чёрный самокат")
     @CsvSource({
-            "Иван,Петров,Москва ул. Тестовая 1,Комсомольская,79991234567,трое суток,black,Привезти с 10 до 12",
-            "Мария,Сидорова,Москва ул. Московская 50,Московские ворота,79995555555,семь суток,grey,Позвоните за 10 минут"
+            "Иван,Петров,Москва ул. Тестовая 1,Комсомольская,79991234567,трое суток,black,Привезти с 10 до 12"
     })
-    public void testOrderScenarioWithTopButton(
+    public void testOrderScenarioTopButtonBlackScooter(
             String firstName,
             String lastName,
             String address,
@@ -68,79 +61,40 @@ public class OrderTest {
             String phone,
             String rentalPeriod,
             String color,
-            String comment) throws InterruptedException {
+            String comment) {
 
-        System.out.println("\n=== Тест заказа вверху: " + firstName + " " + lastName + " ===");
+        homePage.clickOrderButtonTop();
+        assertTrue(orderPage.isPageDisplayed(),
+                "Страница 'Для кого самокат' должна открыться");
 
-        try {
-            homePage.clickOrderButtonTop();
-            System.out.println("✓ Нажата кнопка 'Заказать' вверху");
-            Thread.sleep(500);
+        orderPage.fillOrderForm(firstName, lastName, address, metro, phone);
+        orderPage.clickNextButton();
 
-            if (!orderPage.isPageDisplayed()) {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ: Страница 'Для кого самокат' не открыта");
-                return;
-            }
-            System.out.println("✓ Страница 'Для кого самокат' открыта");
+        assertTrue(rentPage.isPageDisplayed(),
+                "Страница 'Про аренду' должна открыться");
 
-            orderPage.fillOrderForm(firstName, lastName, address, metro, phone);
-            System.out.println("✓ Форма 'Для кого самокат' заполнена");
-            Thread.sleep(1000);
+        rentPage.fillRentForm(FUTURE_DATE, rentalPeriod, color, comment);
+        rentPage.clickOrderButton();
 
-            orderPage.clickNextButton();
-            System.out.println("✓ Нажата кнопка 'Далее'");
-            Thread.sleep(1500);
+        assertTrue(rentPage.isConfirmationModalDisplayed(),
+                "Модальное окно подтверждения должно появиться");
 
-            if (!rentPage.isPageDisplayed()) {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ: Страница 'Про аренду' не открыта");
-                return;
-            }
-            System.out.println("✓ Страница 'Про аренду' открыта");
+        rentPage.confirmOrder();
 
-            rentPage.fillRentForm(TestData.FUTURE_DATE, rentalPeriod, color, comment);
-            System.out.println("✓ Форма 'Про аренду' заполнена");
-            Thread.sleep(1000);
+        assertTrue(rentPage.isSuccessMessageDisplayed(),
+                "Всплывающее окно с сообщением об успешном создании заказа должно появиться");
 
-            rentPage.clickOrderButton();
-            System.out.println("✓ Нажата кнопка 'Заказать'");
-            Thread.sleep(500);
-
-            if (!rentPage.isConfirmationModalDisplayed()) {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ: Модальное окно подтверждения не появилось");
-                return;
-            }
-            System.out.println("✓ Модальное окно подтверждения появилось");
-
-            rentPage.confirmOrder();
-            System.out.println("✓ Заказ подтвержден");
-            Thread.sleep(1000);
-
-            if (rentPage.isSuccessMessageDisplayed()) {
-                System.out.println("✓ Сообщение об успехе отображено");
-
-                String orderNumber = rentPage.getOrderNumber();
-                assertFalse(orderNumber.isEmpty(),
-                        "Номер заказа должен быть получен");
-                assertTrue(orderNumber.matches("\\d+"),
-                        "Номер заказа должен состоять только из цифр");
-                System.out.println("✓ Номер заказа получен: " + orderNumber);
-            } else {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ В CHROME: Сообщение об успехе не отображено");
-                System.out.println("ℹ Это известная проблема, упомянутая в задании");
-            }
-        } catch (Exception e) {
-            System.err.println("⚠ ИЗВЕСТНЫЙ БАГ В CHROME: " + e.getMessage());
-            System.out.println("ℹ Баг воспроизведен и задокументирован");
-        }
+        String orderNumber = rentPage.getOrderNumber();
+        assertFalse(orderNumber.isEmpty(),
+                "Номер заказа должен быть получен");
     }
 
     @ParameterizedTest
-    @DisplayName("Позитивный сценарий заказа с двумя наборами данных - кнопка внизу")
+    @DisplayName("Позитивный сценарий заказа - кнопка 'Заказать' вверху - серый самокат")
     @CsvSource({
-            "Иван,Петров,Москва ул. Тестовая 1,Комсомольская,79991234567,трое суток,black,Привезти с 10 до 12",
             "Мария,Сидорова,Москва ул. Московская 50,Московские ворота,79995555555,семь суток,grey,Позвоните за 10 минут"
     })
-    public void testOrderScenarioWithBottomButton(
+    public void testOrderScenarioTopButtonGreyScooter(
             String firstName,
             String lastName,
             String address,
@@ -148,70 +102,114 @@ public class OrderTest {
             String phone,
             String rentalPeriod,
             String color,
-            String comment) throws InterruptedException {
+            String comment) {
 
-        System.out.println("\n=== Тест заказа внизу: " + firstName + " " + lastName + " ===");
+        homePage.clickOrderButtonTop();
+        assertTrue(orderPage.isPageDisplayed(),
+                "Страница 'Для кого самокат' должна открыться");
 
-        try {
-            homePage.clickOrderButtonBottom();
-            System.out.println("✓ Нажата кнопка 'Заказать' внизу");
-            Thread.sleep(500);
+        orderPage.fillOrderForm(firstName, lastName, address, metro, phone);
+        orderPage.clickNextButton();
 
-            if (!orderPage.isPageDisplayed()) {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ: Страница 'Для кого самокат' не открыта");
-                return;
-            }
-            System.out.println("✓ Страница 'Для кого самокат' открыта");
+        assertTrue(rentPage.isPageDisplayed(),
+                "Страница 'Про аренду' должна открыться");
 
-            orderPage.fillOrderForm(firstName, lastName, address, metro, phone);
-            System.out.println("✓ Форма 'Для кого самокат' заполнена");
-            Thread.sleep(1000);
+        rentPage.fillRentForm(FUTURE_DATE, rentalPeriod, color, comment);
+        rentPage.clickOrderButton();
 
-            orderPage.clickNextButton();
-            System.out.println("✓ Нажата кнопка 'Далее'");
-            Thread.sleep(1500);
+        assertTrue(rentPage.isConfirmationModalDisplayed(),
+                "Модальное окно подтверждения должно появиться");
 
-            if (!rentPage.isPageDisplayed()) {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ: Страница 'Про аренду' не открыта");
-                return;
-            }
-            System.out.println("✓ Страница 'Про аренду' открыта");
+        rentPage.confirmOrder();
 
-            rentPage.fillRentForm(TestData.FUTURE_DATE, rentalPeriod, color, comment);
-            System.out.println("✓ Форма 'Про аренду' заполнена");
-            Thread.sleep(1000);
+        assertTrue(rentPage.isSuccessMessageDisplayed(),
+                "Всплывающее окно с сообщением об успешном создании заказа должно появиться");
 
-            rentPage.clickOrderButton();
-            System.out.println("✓ Нажата кнопка 'Заказать'");
-            Thread.sleep(500);
+        String orderNumber = rentPage.getOrderNumber();
+        assertFalse(orderNumber.isEmpty(),
+                "Номер заказа должен быть получен");
+    }
 
-            if (!rentPage.isConfirmationModalDisplayed()) {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ: Модальное окно подтверждения не появилось");
-                return;
-            }
-            System.out.println("✓ Модальное окно подтверждения появилось");
+    @ParameterizedTest
+    @DisplayName("Позитивный сценарий заказа - кнопка 'Заказать' внизу - чёрный самокат")
+    @CsvSource({
+            "Иван,Петров,Москва ул. Тестовая 1,Комсомольская,79991234567,трое суток,black,Привезти с 10 до 12"
+    })
+    public void testOrderScenarioBottomButtonBlackScooter(
+            String firstName,
+            String lastName,
+            String address,
+            String metro,
+            String phone,
+            String rentalPeriod,
+            String color,
+            String comment) {
 
-            rentPage.confirmOrder();
-            System.out.println("✓ Заказ подтвержден");
-            Thread.sleep(1000);
+        homePage.clickOrderButtonBottom();
+        assertTrue(orderPage.isPageDisplayed(),
+                "Страница 'Для кого самокат' должна открыться");
 
-            if (rentPage.isSuccessMessageDisplayed()) {
-                System.out.println("✓ Сообщение об успехе отображено");
+        orderPage.fillOrderForm(firstName, lastName, address, metro, phone);
+        orderPage.clickNextButton();
 
-                String orderNumber = rentPage.getOrderNumber();
-                assertFalse(orderNumber.isEmpty(),
-                        "Номер заказа должен быть получен");
-                assertTrue(orderNumber.matches("\\d+"),
-                        "Номер заказа должен состоять только из цифр");
-                System.out.println("✓ Номер заказа получен: " + orderNumber);
-            } else {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ В CHROME: Сообщение об успехе не отображено");
-                System.out.println("ℹ Это известная проблема, упомянутая в задании");
-            }
-        } catch (Exception e) {
-            System.err.println("⚠ ИЗВЕСТНЫЙ БАГ В CHROME: " + e.getMessage());
-            System.out.println("ℹ Баг воспроизведен и задокументирован");
-        }
+        assertTrue(rentPage.isPageDisplayed(),
+                "Страница 'Про аренду' должна открыться");
+
+        rentPage.fillRentForm(FUTURE_DATE, rentalPeriod, color, comment);
+        rentPage.clickOrderButton();
+
+        assertTrue(rentPage.isConfirmationModalDisplayed(),
+                "Модальное окно подтверждения должно появиться");
+
+        rentPage.confirmOrder();
+
+        assertTrue(rentPage.isSuccessMessageDisplayed(),
+                "Всплывающее окно с сообщением об успешном создании заказа должно появиться");
+
+        String orderNumber = rentPage.getOrderNumber();
+        assertFalse(orderNumber.isEmpty(),
+                "Номер заказа должен быть получен");
+    }
+
+    @ParameterizedTest
+    @DisplayName("Позитивный сценарий заказа - кнопка 'Заказать' внизу - серый самокат")
+    @CsvSource({
+            "Мария,Сидорова,Москва ул. Московская 50,Московские ворота,79995555555,семь суток,grey,Позвоните за 10 минут"
+    })
+    public void testOrderScenarioBottomButtonGreyScooter(
+            String firstName,
+            String lastName,
+            String address,
+            String metro,
+            String phone,
+            String rentalPeriod,
+            String color,
+            String comment) {
+
+        homePage.clickOrderButtonBottom();
+        assertTrue(orderPage.isPageDisplayed(),
+                "Страница 'Для кого самокат' должна открыться");
+
+        orderPage.fillOrderForm(firstName, lastName, address, metro, phone);
+        orderPage.clickNextButton();
+
+        assertTrue(rentPage.isPageDisplayed(),
+                "Страница 'Про аренду' должна открыться");
+
+        rentPage.fillRentForm(FUTURE_DATE, rentalPeriod, color, comment);
+        rentPage.clickOrderButton();
+
+        assertTrue(rentPage.isConfirmationModalDisplayed(),
+                "Модальное окно подтверждения должно появиться");
+
+        rentPage.confirmOrder();
+
+        assertTrue(rentPage.isSuccessMessageDisplayed(),
+                "Всплывающее окно с сообщением об успешном создании заказа должно появиться");
+
+        String orderNumber = rentPage.getOrderNumber();
+        assertFalse(orderNumber.isEmpty(),
+                "Номер заказа должен быть получен");
     }
 
     @ParameterizedTest
@@ -228,57 +226,27 @@ public class OrderTest {
             String phone,
             String rentalPeriod,
             String color,
-            String comment) throws InterruptedException {
+            String comment) {
 
-        System.out.println("\n=== Тест отмены заказа: " + firstName + " " + lastName + " ===");
+        homePage.clickOrderButtonTop();
+        assertTrue(orderPage.isPageDisplayed(),
+                "Страница 'Для кого самокат' должна открыться");
 
-        try {
+        orderPage.fillOrderForm(firstName, lastName, address, metro, phone);
+        orderPage.clickNextButton();
 
-            homePage.clickOrderButtonTop();
-            System.out.println("✓ Нажата кнопка 'Заказать'");
-            Thread.sleep(500);
-            if (!orderPage.isPageDisplayed()) {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ: Страница 'Для кого самокат' не открыта");
-                return;
-            }
+        assertTrue(rentPage.isPageDisplayed(),
+                "Страница 'Про аренду' должна открыться");
 
-            orderPage.fillOrderForm(firstName, lastName, address, metro, phone);
-            System.out.println("✓ Форма 'Для кого самокат' заполнена");
-            Thread.sleep(1000);
+        rentPage.fillRentForm(FUTURE_DATE, rentalPeriod, color, comment);
+        rentPage.clickOrderButton();
 
-            orderPage.clickNextButton();
-            System.out.println("✓ Нажата кнопка 'Далее'");
-            Thread.sleep(2000);
+        assertTrue(rentPage.isConfirmationModalDisplayed(),
+                "Модальное окно подтверждения должно появиться");
 
-            if (!rentPage.isPageDisplayed()) {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ: Страница 'Про аренду' не открыта");
-                return;
-            }
+        rentPage.cancelOrder();
 
-            rentPage.fillRentForm(TestData.FUTURE_DATE, rentalPeriod, color, comment);
-            System.out.println("✓ Форма 'Про аренду' заполнена");
-            Thread.sleep(1000);
-
-            rentPage.clickOrderButton();
-            System.out.println("✓ Нажата кнопка 'Заказать'");
-            Thread.sleep(500);
-
-            if (!rentPage.isConfirmationModalDisplayed()) {
-                System.out.println("⚠ ИЗВЕСТНЫЙ БАГ: Модальное окно подтверждения не появилось");
-                return;
-            }
-            System.out.println("✓ Модальное окно подтверждения появилось");
-
-            rentPage.cancelOrder();
-            System.out.println("✓ Нажата кнопка 'Нет' - заказ отменен");
-            Thread.sleep(500);
-
-            assertTrue(rentPage.isPageDisplayed(),
-                    "После отмены должны остаться на странице 'Про аренду'");
-            System.out.println("✓ Мы остались на странице 'Про аренду'");
-        } catch (Exception e) {
-            System.err.println("⚠ Ошибка в тесте отмены: " + e.getMessage());
-            System.out.println("ℹ Возможно, это связано с известным багом в Chrome");
-        }
+        assertTrue(rentPage.isPageDisplayed(),
+                "После отмены должны остаться на странице 'Про аренду'");
     }
 }
